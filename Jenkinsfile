@@ -206,7 +206,7 @@ pipeline {
       steps{
         script{
           env.EXT_RELEASE = sh(
-            script: ''' curl -s 'https://aur.archlinux.org/rpc/v5/info?arg[]=azahar' | jq -r '.results[] | select(.Name == "azahar") | .Version'
+            script: ''' curl -sX GET 'https://api.github.com/repos/azahar-emu/azahar/releases/latest' | jq -r '.tag_name'
  ''',
             returnStdout: true).trim()
             env.RELEASE_LINK = 'custom_command'
