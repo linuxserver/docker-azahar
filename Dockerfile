@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Runtime Stage
-FROM ghcr.io/linuxserver/baseimage-selkies:arch
+FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
 
 # set version label
 ARG BUILD_DATE
@@ -19,24 +18,47 @@ RUN \
     /usr/share/selkies/www/icon.png \
     https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/azahar-logo.png && \
   echo "**** install packages ****" && \
-  pacman -Sy --noconfirm --needed \
-    git && \
-  cd /tmp && \
-  git clone https://aur.archlinux.org/azahar.git && \
-  chown -R abc:abc azahar && \
-  cd azahar && \
-  sudo -u abc makepkg -sAci --skipinteg --noconfirm --needed && \
+  apt-get update && \
+  apt-get install -y --no-install-recommends \
+    libjack-jackd2-0 \
+    libusb-1.0-0 && \
+  echo "**** install azahar ****" && \
+  if [ -z ${AZAHAR_VERSION+x} ]; then \
+    AZAHAR_VERSION=$(curl -sX GET "https://api.github.com/repos/azahar-emu/azahar/releases/latest" \
+    | jq -r '.tag_name'); \
+  fi && \
+  AZAHAR_URL=$(curl -sX GET "https://api.github.com/repos/azahar-emu/azahar/releases/tags/${AZAHAR_VERSION}" \
+    | jq -er '.assets[] | select(.name == "azahar.AppImage") | .browser_download_url') && \
+  mkdir /tmp/azahar && \
+  curl -fo \
+    /tmp/azahar/azahar.app -L \
+    "${AZAHAR_URL}" && \
+  cd /tmp/azahar && \
+  chmod +x azahar.app && \
+  ./azahar.app --appimage-extract && \
+  mv \
+    squashfs-root \
+    /opt/azahar && \
+  rm -f \
+    /opt/azahar/usr/lib/libudev.so* \
+    /opt/azahar/shared/lib/libudev.so* && \
+  find /opt/azahar -type d -exec chmod go+rx {} + && \
+  mkdir -p /usr/share/icons/hicolor/scalable/apps && \
+  ln -s \
+    /opt/azahar/org.azahar_emu.Azahar.svg \
+    /usr/share/icons/hicolor/scalable/apps/org.azahar_emu.Azahar.svg && \
   echo "**** cleanup ****" && \
   printf \
     "Linuxserver.io version: ${VERSION}\nBuild-date: ${BUILD_DATE}" \
     > /build_version && \
-  pacman -Scc --noconfirm && \
+  apt-get autoclean && \
   rm -rf \
-    /tmp/* \
-    /var/cache/pacman/pkg/* \
-    /var/lib/pacman/sync/*
+    /config/.cache \
+    /var/lib/apt/lists/* \
+    /var/tmp/* \
+    /tmp/*
 
-# add local files and files from buildstage
+# add local files
 COPY root/ /
 
 # ports and volumes

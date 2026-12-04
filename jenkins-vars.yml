@@ -4,7 +4,7 @@
 project_name: docker-azahar
 external_type: na
 custom_version_command: |
-  curl -s 'https://aur.archlinux.org/rpc/v5/info?arg[]=azahar' | jq -r '.results[] | select(.Name == "azahar") | .Version'
+  curl -sX GET 'https://api.github.com/repos/azahar-emu/azahar/releases/latest' | jq -r '.tag_name'
 release_type: stable
 release_tag: latest
 ls_branch: master
